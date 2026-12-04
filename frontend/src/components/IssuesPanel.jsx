@@ -3,8 +3,8 @@ export default function IssuesPanel({ conflicts = [], missing = [], claims = [] 
 
   return (
     <div className="panel-block">
-      <h2 className="panel-title">Bureau d&apos;authentification</h2>
-      <p className="panel-hint">Fake news, contradictions et lacunes dans les archives</p>
+      <h2 className="panel-title">Authentification</h2>
+      <p className="panel-hint">Contradictions, fake news et informations manquantes</p>
 
       {empty && (
         <p className="empty-line">Aucun conflit signalé pour ce passage.</p>

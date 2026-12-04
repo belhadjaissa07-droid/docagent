@@ -1,10 +1,10 @@
 export default function SourcesPanel({ ragHits = [], webHits = [] }) {
   return (
     <div className="panel-block">
-      <h2 className="panel-title">Réserves & archives</h2>
-      <p className="panel-hint">Pièces PDF (RAG) et témoignages web</p>
+      <h2 className="panel-title">Archives</h2>
+      <p className="panel-hint">Documents indexés et sources web</p>
 
-      <h3 className="sub-title">Réserve documentaire</h3>
+      <h3 className="sub-title">Documents</h3>
       <ul className="stack-sm">
         {!ragHits.length && <li className="empty-line">Aucun passage RAG.</li>}
         {ragHits.map((h, i) => (

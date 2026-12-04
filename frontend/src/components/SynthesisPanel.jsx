@@ -8,8 +8,8 @@ export default function SynthesisPanel({ job }) {
 
   return (
     <div className="panel-block">
-      <h2 className="panel-title">Parcours d&apos;exposition</h2>
-      <p className="panel-hint">Cartels simples pour le public — sortie Drafter / Reviewer</p>
+      <h2 className="panel-title">Exposition</h2>
+      <p className="panel-hint">Cartels simples et structurés</p>
 
       <article className="synth">
         <h3>{title}</h3>

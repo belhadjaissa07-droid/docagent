@@ -8,23 +8,23 @@ import SynthesisPanel from "./components/SynthesisPanel.jsx";
 const INTENTS = [
   { id: "full_pipeline", label: "Visite guidée", hint: "Archives → web → vérif → cartel" },
   { id: "verify", label: "Authentifier", hint: "Fake news / contradictions" },
-  { id: "correct", label: "Restaurer le texte", hint: "Correcteur de rédaction" },
-  { id: "reformulate", label: "Réécrire le cartel", hint: "Autre formulation" },
-  { id: "simplify", label: "Cartel grand public", hint: "Mots simples" },
-  { id: "summarize", label: "Parcours d’expo", hint: "Synthèse structurée" },
+  { id: "correct", label: "Restaurer", hint: "Correcteur de rédaction" },
+  { id: "reformulate", label: "Réécrire", hint: "Autre formulation" },
+  { id: "simplify", label: "Simplifier", hint: "Mots simples" },
+  { id: "summarize", label: "Synthèse", hint: "Parcours structuré" },
 ];
 
 const TABS = [
   { id: "issues", label: "Authentification" },
   { id: "diff", label: "Restauration" },
-  { id: "synth", label: "Salle d’expo" },
+  { id: "synth", label: "Exposition" },
   { id: "sources", label: "Archives" },
 ];
 
-const EXHIBITS = [
-  { title: "Salle 2006–2012", text: "Crises, soulèvements, bascules européennes" },
-  { title: "Salle 2013–2019", text: "Migrations, accords, tensions politiques" },
-  { title: "Salle 2020–2026", text: "Pandémie, guerre, recompositions" },
+const PERIODS = [
+  { title: "2006–2012", text: "Crises et bascules" },
+  { title: "2013–2019", text: "Migrations et accords" },
+  { title: "2020–2026", text: "Pandémie et conflits" },
 ];
 
 export default function App() {
@@ -49,7 +49,6 @@ export default function App() {
       const ok = await checkHealth();
       if (!alive) return;
       setApiOnline(ok);
-      // Live API when online; mock only when offline
       setUseMock(!ok);
     }
     poll();
@@ -68,10 +67,7 @@ export default function App() {
       const res = await uploadFile(file, { useMock });
       setUploadInfo(`${res.filename} — ${res.chunks ?? "?"} chunks`);
       if (res.preview) setSourceText((prev) => prev || res.preview);
-      setChatLog((log) => [
-        ...log,
-        { role: "system", text: `Document importé : ${res.filename}` },
-      ]);
+      setChatLog((log) => [...log, { role: "system", text: `Importé : ${res.filename}` }]);
     } catch (err) {
       setError(String(err.message || err));
     }
@@ -101,7 +97,13 @@ export default function App() {
       );
       setJob(res.job);
       setAccepted([]);
-      setTab(intent === "verify" ? "issues" : intent.startsWith("correct") || intent === "reformulate" || intent === "simplify" ? "diff" : "synth");
+      setTab(
+        intent === "verify"
+          ? "issues"
+          : intent === "correct" || intent === "reformulate" || intent === "simplify"
+            ? "diff"
+            : "synth"
+      );
       setChatLog((log) => [
         ...log,
         {
@@ -111,10 +113,7 @@ export default function App() {
       ]);
     } catch (err) {
       setError(String(err.message || err));
-      setChatLog((log) => [
-        ...log,
-        { role: "system", text: `Erreur : ${err.message}` },
-      ]);
+      setChatLog((log) => [...log, { role: "system", text: `Erreur : ${err.message}` }]);
     } finally {
       setLoading(false);
     }
@@ -136,218 +135,230 @@ export default function App() {
     URL.revokeObjectURL(url);
   }
 
-  function exportMarkdown() {
-    download("docagent-export.md", job?.final?.markdown || "", "text/markdown");
-  }
-
-  function exportJson() {
-    const payload = {
-      ...job,
-      final: job?.final
-        ? { ...job.final, accepted_edit_ids: accepted }
-        : null,
-    };
-    download("docagent-export.json", JSON.stringify(payload, null, 2), "application/json");
-  }
-
   return (
     <div className="app-shell">
-      <header className="museum-hero">
-        <div className="hero-inner">
-          <div className="plaque">
-            <p className="plaque-room">Musée des archives vivantes · 2006–2026</p>
-            <h1 className="brand">DocAgent</h1>
-            <p className="plaque-text">
-              Entre dans la galerie : dépose une archive, authentifie les faits,
-              restaure le texte, puis accroche un cartel clair pour le public.
-            </p>
-          </div>
-          <div className="status-row">
-            <span className={`dot ${apiOnline ? "dot-on" : "dot-off"}`} />
-            <span className="status-text">
-              {apiOnline ? `Atelier connecté` : "Atelier hors ligne"}
-            </span>
-            <label className="mock-toggle">
-              <input
-                type="checkbox"
-                checked={useMock}
-                onChange={(e) => setUseMock(e.target.checked)}
-              />
-              Visite simulée
-            </label>
-          </div>
+      <header className="topnav">
+        <div className="brand-wrap">
+          <h1 className="brand">DocAgent</h1>
+          <p className="brand-sub">Archives 2006–2026</p>
+        </div>
+        <div className="status-pill">
+          <span className={`dot ${apiOnline ? "dot-on" : "dot-off"}`} />
+          <span>{apiOnline ? "Connecté" : "Hors ligne"}</span>
+          <label className="mock-toggle">
+            <input
+              type="checkbox"
+              checked={useMock}
+              onChange={(e) => setUseMock(e.target.checked)}
+            />
+            Simulé
+          </label>
         </div>
       </header>
 
-      <div className="exhibit-strip" aria-hidden={false}>
-        {EXHIBITS.map((item) => (
-          <article key={item.title} className="exhibit-card">
-            <strong>{item.title}</strong>
-            <span>{item.text}</span>
-          </article>
-        ))}
-      </div>
-
-      <main className="layout">
-        <section className="workspace">
-          <h2 className="section-label">Atelier</h2>
-
-          <div className="widget">
-            <p className="widget-title">1 · Archive</p>
-            <label className="field-label">Fichier PDF / MD / TXT</label>
-            <div className="upload-row">
-              <input
-                type="file"
-                accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown"
-                onChange={onUpload}
-              />
-              {uploadInfo && <span className="upload-ok">{uploadInfo}</span>}
-            </div>
-          </div>
-
-          <div className="widget">
-            <p className="widget-title">2 · Question</p>
-            <input
-              className="field"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Ex. Événements clés en 2015"
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  onRun();
-                }
-              }}
-            />
-          </div>
-
-          <div className="widget">
-            <p className="widget-title">3 · Texte</p>
-            <textarea
-              className="field field-area"
-              value={sourceText}
-              onChange={(e) => setSourceText(e.target.value)}
-              placeholder="Colle un paragraphe à vérifier ou corriger…"
-            />
-          </div>
-
-          <div className="widget">
-            <p className="widget-title">4 · Action</p>
-            <div className="intent-row">
-              {INTENTS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`intent ${intent === item.id ? "intent-active" : ""}`}
-                  onClick={() => setIntent(item.id)}
-                  title={item.hint}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ marginTop: "0.75rem" }}
-              disabled={loading}
-              onClick={onRun}
-            >
-              {loading ? "Traitement…" : "Lancer"}
-            </button>
-            {error && <p className="error">{error}</p>}
-          </div>
-
-          {!!chatLog.length && (
-            <div className="widget">
-              <p className="widget-title">Carnet</p>
-              <div className="chat">
-                <ul>
-                  {chatLog.map((m, i) => (
-                    <li key={i} className={`bubble bubble-${m.role}`}>
-                      {m.text}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
+      <div className="page">
+        <section className="hero">
+          <h2>Musée des archives vivantes</h2>
+          <p>
+            Dépose une archive, authentifie les faits, restaure le texte,
+            puis exporte un cartel clair.
+          </p>
         </section>
 
-        <section className="results">
-          <div className="results-head">
-            <h2 className="section-label">Résultats</h2>
-            {job && (
-              <div className="btn-row">
-                <button type="button" className="btn btn-secondary" onClick={exportMarkdown}>
-                  Catalogue MD
-                </button>
-                <button type="button" className="btn btn-secondary" onClick={exportJson}>
-                  Fiche JSON
-                </button>
+        <div className="period-row">
+          {PERIODS.map((item) => (
+            <article key={item.title} className="period-card">
+              <strong>{item.title}</strong>
+              <span>{item.text}</span>
+            </article>
+          ))}
+        </div>
+
+        <main className="layout">
+          <section className="panel">
+            <h2 className="panel-title">Atelier</h2>
+
+            <div className="widget">
+              <p className="widget-title">1 · Archive</p>
+              <label className="field-label">PDF, Markdown ou texte</label>
+              <div className="upload-row">
+                <input
+                  type="file"
+                  accept=".pdf,.md,.txt,application/pdf,text/plain,text/markdown"
+                  onChange={onUpload}
+                />
+                {uploadInfo && <span className="upload-ok">{uploadInfo}</span>}
               </div>
-            )}
-          </div>
-
-          {!job && (
-            <div className="placeholder">
-              <p>
-                1) Ajoute une archive · 2) Pose une question · 3) Choisis une action · 4) Lance.
-                Les onglets <strong>Authentification</strong>, <strong>Restauration</strong>,
-                <strong> Expo</strong> et <strong>Archives</strong> apparaîtront ici.
-              </p>
             </div>
-          )}
 
-          {job && (
-            <>
-              <div className="tabs" role="tablist">
-                {TABS.map((t) => (
+            <div className="widget">
+              <p className="widget-title">2 · Question</p>
+              <input
+                className="field"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Ex. Événements clés en 2015"
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.shiftKey) {
+                    e.preventDefault();
+                    onRun();
+                  }
+                }}
+              />
+            </div>
+
+            <div className="widget">
+              <p className="widget-title">3 · Texte</p>
+              <textarea
+                className="field field-area"
+                value={sourceText}
+                onChange={(e) => setSourceText(e.target.value)}
+                placeholder="Colle un paragraphe à vérifier ou corriger…"
+              />
+            </div>
+
+            <div className="widget">
+              <p className="widget-title">4 · Action</p>
+              <div className="segmented">
+                {INTENTS.map((item) => (
                   <button
-                    key={t.id}
+                    key={item.id}
                     type="button"
-                    role="tab"
-                    aria-selected={tab === t.id}
-                    className={`tab ${tab === t.id ? "tab-active" : ""}`}
-                    onClick={() => setTab(t.id)}
+                    className={`intent ${intent === item.id ? "intent-active" : ""}`}
+                    onClick={() => setIntent(item.id)}
+                    title={item.hint}
                   >
-                    {t.label}
+                    {item.label}
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={loading}
+                onClick={onRun}
+              >
+                {loading ? "Traitement…" : "Continuer"}
+              </button>
+              {error && <p className="error">{error}</p>}
+            </div>
 
-              <div className="tab-panel">
-                {tab === "issues" && (
-                  <IssuesPanel
-                    conflicts={job.conflicts}
-                    missing={job.missing}
-                    claims={job.claims}
-                  />
-                )}
-                {tab === "diff" && (
-                  <DiffPanel
-                    edits={job.edits}
-                    accepted={accepted}
-                    onToggle={toggleEdit}
-                    onAcceptAll={() => setAccepted((job.edits || []).map((e) => e.id))}
-                    onRejectAll={() => setAccepted([])}
-                  />
-                )}
-                {tab === "synth" && <SynthesisPanel job={job} />}
-                {tab === "sources" && (
-                  <SourcesPanel ragHits={job.rag_hits} webHits={job.web_hits} />
-                )}
+            {!!chatLog.length && (
+              <div className="widget">
+                <p className="widget-title">Activité</p>
+                <div className="chat">
+                  <ul>
+                    {chatLog.map((m, i) => (
+                      <li key={i} className={`bubble bubble-${m.role}`}>
+                        {m.text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
+            )}
+          </section>
 
-              {!!accepted.length && (
-                <p className="accepted-note">
-                  {accepted.length} modification(s) acceptée(s) — inclus dans l&apos;export JSON.
-                </p>
+          <section className="panel">
+            <div className="results-head">
+              <h2 className="panel-title">Résultats</h2>
+              {job && (
+                <div className="btn-row">
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() =>
+                      download("docagent-export.md", job?.final?.markdown || "", "text/markdown")
+                    }
+                  >
+                    Exporter MD
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-secondary"
+                    onClick={() =>
+                      download(
+                        "docagent-export.json",
+                        JSON.stringify(
+                          {
+                            ...job,
+                            final: job?.final
+                              ? { ...job.final, accepted_edit_ids: accepted }
+                              : null,
+                          },
+                          null,
+                          2
+                        ),
+                        "application/json"
+                      )
+                    }
+                  >
+                    Exporter JSON
+                  </button>
+                </div>
               )}
-            </>
-          )}
-        </section>
-      </main>
+            </div>
+
+            {!job && (
+              <div className="placeholder">
+                <p>
+                  Ajoute une archive, choisis une action, puis appuie sur Continuer.
+                  Les onglets <strong>Authentification</strong>, <strong>Restauration</strong>,
+                  <strong> Exposition</strong> et <strong>Archives</strong> s’afficheront ici.
+                </p>
+              </div>
+            )}
+
+            {job && (
+              <>
+                <div className="tabs" role="tablist">
+                  {TABS.map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={tab === t.id}
+                      className={`tab ${tab === t.id ? "tab-active" : ""}`}
+                      onClick={() => setTab(t.id)}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="tab-panel">
+                  {tab === "issues" && (
+                    <IssuesPanel
+                      conflicts={job.conflicts}
+                      missing={job.missing}
+                      claims={job.claims}
+                    />
+                  )}
+                  {tab === "diff" && (
+                    <DiffPanel
+                      edits={job.edits}
+                      accepted={accepted}
+                      onToggle={toggleEdit}
+                      onAcceptAll={() => setAccepted((job.edits || []).map((e) => e.id))}
+                      onRejectAll={() => setAccepted([])}
+                    />
+                  )}
+                  {tab === "synth" && <SynthesisPanel job={job} />}
+                  {tab === "sources" && (
+                    <SourcesPanel ragHits={job.rag_hits} webHits={job.web_hits} />
+                  )}
+                </div>
+
+                {!!accepted.length && (
+                  <p className="accepted-note">
+                    {accepted.length} modification(s) acceptée(s)
+                  </p>
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      </div>
     </div>
   );
 }

@@ -3,8 +3,8 @@ export default function DiffPanel({ edits = [], accepted, onToggle, onAcceptAll,
     <div className="panel-block">
       <div className="panel-head">
         <div>
-          <h2 className="panel-title">Atelier de restauration</h2>
-          <p className="panel-hint">Comparer l&apos;ancien cartel et la version restaurée — valider avant accrochage</p>
+          <h2 className="panel-title">Restauration</h2>
+          <p className="panel-hint">Compare, puis accepte ou refuse avant export</p>
         </div>
         {!!edits.length && (
           <div className="btn-row">
