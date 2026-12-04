@@ -1,91 +1,105 @@
-"""Reusable LLM service. All provider details (Groq) live in this file only."""
-import asyncio
+"""LLM client — owned by Wejden (with Lead). Agents only call `chat()` / `chat_json()`."""
+
+from __future__ import annotations
+
 import json
-import re
-import httpx
-from pydantic import BaseModel, ValidationError
-from .config import get_settings
+from typing import Any
 
-GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
-BACKOFF_S = 0.5          # base backoff, tests set it to 0
-_transport = None         # tests inject httpx.MockTransport here
+from groq import AsyncGroq
+from tenacity import retry, stop_after_attempt, wait_exponential
 
-
-class LLMError(Exception):
-    def __init__(self, code: str, message: str):
-        super().__init__(message)
-        self.code = code
-        self.message = message
+from app.agents.base import extract_json
+from app.config import get_settings
 
 
-def _strip_fences(text: str) -> str:
-    text = text.strip()
-    m = re.match(r"^```(?:json)?\s*(.*?)\s*```$", text, re.S)
-    return m.group(1) if m else text
+@retry(stop=stop_after_attempt(3), wait=wait_exponential(multiplier=1, min=1, max=8))
+async def chat(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float = 0.2,
+    response_format: dict[str, str] | None = None,
+) -> str:
+    """Chat with Groq (default) or Mistral-compatible OpenAI API."""
+    settings = get_settings()
+    provider = settings.llm_provider.lower()
+
+    if provider == "groq":
+        if not settings.groq_api_key:
+            return _stub_response()
+        client = AsyncGroq(api_key=settings.groq_api_key)
+        kwargs: dict[str, Any] = {
+            "model": settings.groq_model,
+            "messages": messages,
+            "temperature": temperature,
+        }
+        if response_format:
+            kwargs["response_format"] = response_format
+        completion = await client.chat.completions.create(**kwargs)
+        return completion.choices[0].message.content or ""
+
+    if provider == "mistral":
+        return await _mistral_chat(messages, temperature=temperature)
+
+    raise ValueError(f"Unsupported LLM_PROVIDER: {provider}")
 
 
-async def _call(messages: list[dict], json_mode: bool, temperature: float, max_tokens: int) -> str:
-    s = get_settings()
-    if not s.groq_api_key:
-        raise LLMError("LLM_ERROR", "GROQ_API_KEY manquante (.env)")
+async def chat_json(
+    messages: list[dict[str, str]],
+    *,
+    temperature: float = 0.1,
+) -> Any:
+    """Ask the model for JSON and parse it."""
+    enriched = list(messages)
+    if enriched and enriched[0]["role"] == "system":
+        enriched[0] = {
+            **enriched[0],
+            "content": enriched[0]["content"] + "\nRespond with valid JSON only.",
+        }
+    else:
+        enriched.insert(0, {"role": "system", "content": "Respond with valid JSON only."})
+
+    raw = await chat(
+        enriched,
+        temperature=temperature,
+        response_format={"type": "json_object"},
+    )
+    try:
+        return extract_json(raw)
+    except Exception:
+        return {"raw": raw}
+
+
+async def _mistral_chat(messages: list[dict[str, str]], *, temperature: float) -> str:
+    import httpx
+
+    settings = get_settings()
+    if not settings.mistral_api_key:
+        return _stub_response()
+
     payload = {
-        "model": s.groq_model,
+        "model": settings.mistral_model,
         "messages": messages,
         "temperature": temperature,
-        "max_tokens": max_tokens,
+        "response_format": {"type": "json_object"},
     }
-    if json_mode:
-        payload["response_format"] = {"type": "json_object"}
-    headers = {"Authorization": f"Bearer {s.groq_api_key}"}  # never logged
-
-    last = "inconnue"
-    for attempt in range(3):  # 1 try + 2 retries
-        try:
-            async with httpx.AsyncClient(timeout=s.llm_timeout_s, transport=_transport) as client:
-                r = await client.post(GROQ_URL, json=payload, headers=headers)
-            if r.status_code in (429, 500, 502, 503, 504):
-                last = f"HTTP {r.status_code}"
-            elif r.status_code >= 400:
-                raise LLMError("LLM_ERROR", f"Erreur du fournisseur LLM (HTTP {r.status_code})")
-            else:
-                try:
-                    return r.json()["choices"][0]["message"]["content"]
-                except (KeyError, IndexError, ValueError):
-                    raise LLMError("LLM_ERROR", "Réponse LLM mal formée")
-        except (httpx.TimeoutException, httpx.TransportError) as e:
-            last = type(e).__name__
-        if attempt < 2:
-            await asyncio.sleep(BACKOFF_S * (2 ** attempt))
-    raise LLMError("LLM_ERROR", f"LLM indisponible après 3 tentatives ({last})")
-
-
-async def chat(
-    messages: list[dict],
-    *,
-    schema: type[BaseModel] | None = None,
-    json_mode: bool = False,
-    temperature: float = 0.2,
-    max_tokens: int = 2048,
-) -> str | BaseModel:
-    """Plain text if no schema; otherwise a validated Pydantic instance (1 corrective retry)."""
-    if schema is None:
-        return await _call(messages, json_mode, temperature, max_tokens)
-
-    system = {
-        "role": "system",
-        "content": "Réponds uniquement avec du JSON valide conforme à ce schéma : "
-        + json.dumps(schema.model_json_schema(), ensure_ascii=False),
+    headers = {
+        "Authorization": f"Bearer {settings.mistral_api_key}",
+        "Content-Type": "application/json",
     }
-    msgs = [system] + list(messages)
-    for attempt in range(2):
-        raw = await _call(msgs, True, temperature, max_tokens)
-        try:
-            return schema.model_validate_json(_strip_fences(raw))
-        except ValidationError as e:
-            if attempt == 1:
-                raise LLMError("LLM_ERROR", f"Sortie LLM invalide : {str(e)[:200]}")
-            msgs = msgs + [
-                {"role": "assistant", "content": raw},
-                {"role": "user", "content": f"Réponse invalide ({str(e)[:300]}). Renvoie uniquement le JSON corrigé."},
-            ]
-    raise LLMError("LLM_ERROR", "Sortie LLM invalide")  # unreachable
+    async with httpx.AsyncClient(timeout=90.0) as client:
+        response = await client.post(
+            "https://api.mistral.ai/v1/chat/completions",
+            json=payload,
+            headers=headers,
+        )
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"]
+
+
+def _stub_response() -> str:
+    return json.dumps(
+        {
+            "stub": True,
+            "message": "Set GROQ_API_KEY (or MISTRAL_API_KEY) in .env to enable the LLM.",
+        }
+    )

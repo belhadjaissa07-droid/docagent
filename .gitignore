@@ -3,6 +3,10 @@
 .env.*
 !.env.example
 
+# runtime
+backend/data/
+frontend/dist/
+
 # python
 .venv/
 venv/
@@ -27,3 +31,12 @@ data/
 uploads/
 *.chroma/
 .cache/
+
+# python tooling
+backend/.venv/
+backend/.ruff_cache/
+backend/.pytest_cache/
+uv.lock
+
+# frontend
+frontend/package-lock.json

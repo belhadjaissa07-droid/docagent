@@ -1,37 +1,40 @@
-"""Settings read from environment (.env). Read at call time so tests can monkeypatch."""
-import os
-from dataclasses import dataclass
-from dotenv import load_dotenv
+"""App settings — Wejden / Lead."""
 
-load_dotenv()
+from __future__ import annotations
 
+from functools import lru_cache
+from pathlib import Path
 
-def _flag(name: str, default: str = "true") -> bool:
-    return os.getenv(name, default).strip().lower() in ("1", "true", "yes", "on")
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
-@dataclass(frozen=True)
-class Settings:
-    groq_api_key: str
-    groq_model: str
-    llm_timeout_s: float
-    agent_timeout_s: float
-    use_mock_rag: bool
-    use_mock_web: bool
-    use_mock_factcheck: bool
-    use_mock_drafter: bool
-    use_mock_reviewer: bool
+ROOT = Path(__file__).resolve().parents[2]  # backend/
+PROJECT = ROOT.parent  # docagent/
 
 
-def get_settings() -> Settings:
-    return Settings(
-        groq_api_key=os.getenv("GROQ_API_KEY", ""),
-        groq_model=os.getenv("GROQ_MODEL", "llama-3.3-70b-versatile"),
-        llm_timeout_s=float(os.getenv("LLM_TIMEOUT_S", "30")),
-        agent_timeout_s=float(os.getenv("AGENT_TIMEOUT_S", "60")),
-        use_mock_rag=_flag("USE_MOCK_RAG"),
-        use_mock_web=_flag("USE_MOCK_WEB"),
-        use_mock_factcheck=_flag("USE_MOCK_FACTCHECK"),
-        use_mock_drafter=_flag("USE_MOCK_DRAFTER"),
-        use_mock_reviewer=_flag("USE_MOCK_REVIEWER"),
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_file=(str(PROJECT / ".env"), str(ROOT / ".env"), ".env"),
+        env_file_encoding="utf-8",
+        extra="ignore",
     )
+
+    llm_provider: str = "groq"
+    groq_api_key: str = ""
+    groq_model: str = "llama-3.3-70b-versatile"
+    mistral_api_key: str = ""
+    mistral_model: str = "mistral-small-latest"
+
+    tavily_api_key: str = ""
+    serper_api_key: str = ""
+
+    backend_host: str = "0.0.0.0"
+    backend_port: int = 8000
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+
+    rag_data_dir: str = str(ROOT / "data" / "chroma")
+    upload_dir: str = str(ROOT / "data" / "uploads")
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
