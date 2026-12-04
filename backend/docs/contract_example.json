@@ -1,0 +1,33 @@
+{
+  "job_id": "5b0f3a52-7c1e-4a1b-9a57-0f6f0d4c9e11",
+  "status": "ok",
+  "query": "Les grandes avancées en santé de 2006 à 2046",
+  "rag_hits": [
+    {"text": "Le 11 décembre 2020, la première campagne de vaccination ARNm débute.", "source": "sante_2006_2026.pdf", "page": 4, "score": 0.88, "reality": "REAL", "theme": "sante", "year": 2020},
+    {"text": "En 2031, le premier traitement personnalisé par IA contre un cancer rare est approuvé.", "source": "sante_futur_2027_2046.pdf", "page": 2, "score": 0.84, "reality": "CANON_FICTION", "theme": "sante", "year": 2031}
+  ],
+  "web_hits": [
+    {"title": "Premières vaccinations ARNm", "url": "https://example.org/vaccination-2020", "snippet": "Les premières vaccinations hors essais cliniques ont lieu le 8 décembre 2020."}
+  ],
+  "claims": [
+    {"id": "c1", "event_date": "2020-12-08", "statement": "Les premières vaccinations ARNm hors essais cliniques ont lieu en décembre 2020.", "confidence": "medium", "reality": "REAL", "theme": "sante",
+     "sources": [{"type": "pdf", "ref": "sante_2006_2026.pdf", "page": 4, "snippet": null}, {"type": "web", "ref": "https://example.org/vaccination-2020", "page": null, "snippet": null}]},
+    {"id": "c2", "event_date": "2031-06-12", "statement": "Un premier traitement personnalisé par IA contre un cancer rare est approuvé.", "confidence": "high", "reality": "CANON_FICTION", "theme": "sante",
+     "sources": [{"type": "pdf", "ref": "sante_futur_2027_2046.pdf", "page": 2, "snippet": null}]}
+  ],
+  "conflicts": [
+    {"id": "x1", "message": "La date diffère : le PDF indique le 11 décembre 2020, le site web le 8 décembre 2020.", "claim_ids": ["c1"],
+     "sources": [{"type": "pdf", "ref": "sante_2006_2026.pdf", "page": 4, "snippet": null}, {"type": "web", "ref": "https://example.org/vaccination-2020", "page": null, "snippet": null}]}
+  ],
+  "warnings": ["Les événements après 2026 sont imaginés : ils ne peuvent pas être vérifiés sur le web."],
+  "draft": {"title": "Les grandes avancées en santé, 2006–2046", "summary": "Des vaccins ARNm aux traitements personnalisés.", "events": []},
+  "final": {"title": "Les grandes avancées en santé, 2006–2046", "summary": "Des vaccins ARNm aux traitements personnalisés.", "events": [], "markdown": "# Les grandes avancées en santé, 2006–2046\n"},
+  "agent_status": [
+    {"name": "rag", "status": "mock", "duration_ms": 1, "error": null},
+    {"name": "web_search", "status": "mock", "duration_ms": 1, "error": null},
+    {"name": "fact_checker", "status": "mock", "duration_ms": 1, "error": null},
+    {"name": "drafter", "status": "mock", "duration_ms": 1, "error": null},
+    {"name": "reviewer", "status": "mock", "duration_ms": 1, "error": null}
+  ],
+  "error": null
+}
